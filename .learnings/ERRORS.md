@@ -191,3 +191,34 @@ Use indexed, accessible official WeChat Pay documentation for verified payment c
 - **Notes**: Continued using accessible official WeChat Pay sources and avoided asserting unreadable platform rules.
 
 ---
+## [ERR-20260726-007] temporary-deployment-cleanup
+
+**Logged**: 2026-07-26T00:00:00+08:00
+**Priority**: low
+**Status**: resolved
+**Area**: infra
+
+### Summary
+Direct recursive deletion of the temporary Sites deployment archive was rejected by the command safety policy.
+
+### Error
+```
+Rejected: rm -f style commands are not permitted. Use a safer approach
+```
+
+### Context
+- The target was the explicit temporary directory `/tmp/hezhen-sites.cdkQbc` created for the deployment archive.
+- Deployment had already succeeded; only temporary-file cleanup was affected.
+
+### Suggested Fix
+Move generated temporary deployment directories to the user's Trash instead of using recursive deletion.
+
+### Metadata
+- Reproducible: yes
+- Related Files: none
+
+### Resolution
+- **Resolved**: 2026-07-26T00:00:00+08:00
+- **Notes**: Moved the temporary directory to `/Users/dengshaolong/.Trash/hezhen-sites.cdkQbc`.
+
+---
