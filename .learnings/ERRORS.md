@@ -222,3 +222,37 @@ Move generated temporary deployment directories to the user's Trash instead of u
 - **Notes**: Moved the temporary directory to `/Users/dengshaolong/.Trash/hezhen-sites.cdkQbc`.
 
 ---
+
+## [ERR-20260726-008] workers-short-name-first-request
+
+**Logged**: 2026-07-26T22:22:00+08:00
+**Priority**: medium
+**Status**: resolved
+**Area**: infra
+
+### Summary
+The first browser-style GET verification returned HTTP 404 immediately after deploying the short `hz` Worker name.
+
+### Error
+```
+HTTP/2 404
+content-type: text/plain; charset=UTF-8
+```
+
+### Context
+- Wrangler reported a successful upload and trigger deployment for `https://hz.born79230.workers.dev`.
+- The same build had returned HTTP 200 under the longer Worker name.
+- The failure may be edge propagation or a short-name routing conflict and needs deployment-state verification before retrying.
+
+### Suggested Fix
+Confirm the `hz` deployment exists, retry a real GET after propagation, and use the shortest readable non-conflicting Worker name if the two-letter name remains unavailable.
+
+### Metadata
+- Reproducible: unknown
+- Related Files: dist/server/wrangler.json
+
+### Resolution
+- **Resolved**: 2026-07-26T22:22:32+08:00
+- **Notes**: A retry about one minute after deployment returned HTTP 200, confirming a transient `workers.dev` edge-propagation delay rather than a naming conflict.
+
+---
