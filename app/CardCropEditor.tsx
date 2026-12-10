@@ -142,7 +142,9 @@ export function CardCropEditor(props: {
   }, [image, physicalCard]);
 
   useEffect(() => {
-    if (!initialPoints) void runDetection();
+    if (initialPoints) return;
+    const timeout = window.setTimeout(() => void runDetection(), 0);
+    return () => window.clearTimeout(timeout);
   }, [initialPoints, runDetection]);
 
   useEffect(() => {

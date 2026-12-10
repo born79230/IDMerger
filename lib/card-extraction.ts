@@ -160,7 +160,7 @@ export async function detectCardCorners(
   image: HTMLImageElement,
   physicalCard: PhysicalCardSpec,
 ): Promise<DetectionResult> {
-  const cv = (await getOpenCv()) as Record<string, any>;
+  const cv = await getOpenCv();
   const { canvas } = makeWorkingCanvas(image, 1000);
   const source = cv.imread(canvas);
   const gray = new cv.Mat();
@@ -280,7 +280,7 @@ export async function extractCard(
   normalizedPoints: [Point, Point, Point, Point],
   physicalCard: PhysicalCardSpec,
 ): Promise<ExtractedCard> {
-  const cv = (await getOpenCv()) as Record<string, any>;
+  const cv = await getOpenCv();
   const { canvas } = makeWorkingCanvas(image, 4096);
   const ordered = orderCorners(normalizedPoints);
   const ratio = physicalCard.widthMm / physicalCard.heightMm;

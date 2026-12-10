@@ -6,7 +6,11 @@ const basePath =
 
 const nextConfig: NextConfig = {
   ...(isGithubPages
-    ? { output: "export", images: { unoptimized: true } }
+    ? {
+        output: "export",
+        images: { unoptimized: true },
+        typescript: { tsconfigPath: "tsconfig.pages.json" },
+      }
     : {}),
   ...(basePath ? { basePath } : {}),
 };

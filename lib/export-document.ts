@@ -169,7 +169,11 @@ async function exportRaster(input: {
         new Uint8Array(await encoded.blob.arrayBuffer()),
         effectiveDpi,
       );
-      const blob = new Blob([bytes], { type: "image/jpeg" });
+      const jpegBuffer = bytes.buffer.slice(
+        bytes.byteOffset,
+        bytes.byteOffset + bytes.byteLength,
+      ) as ArrayBuffer;
+      const blob = new Blob([jpegBuffer], { type: "image/jpeg" });
       latest = {
         blob,
         extension: "jpg",
@@ -188,7 +192,11 @@ async function exportRaster(input: {
         new Uint8Array(await rawBlob.arrayBuffer()),
         effectiveDpi,
       );
-      const blob = new Blob([bytes], { type: "image/png" });
+      const pngBuffer = bytes.buffer.slice(
+        bytes.byteOffset,
+        bytes.byteOffset + bytes.byteLength,
+      ) as ArrayBuffer;
+      const blob = new Blob([pngBuffer], { type: "image/png" });
       latest = {
         blob,
         extension: "png",
@@ -273,7 +281,16 @@ export async function exportDocument(input: {
   }
 
   if (input.format === "pdf") return exportPdf(input);
-  return exportRaster({ ...input, dpi: input.paper.dpi });
+  if (input.format === "jpg" || input.format === "png") {
+    return exportRaster({
+      layout: input.layout,
+      sources: input.sources,
+      format: input.format,
+      maxBytes: input.maxBytes,
+      dpi: input.paper.dpi,
+    });
+  }
+  throw new Error("不支持的导出格式。" );
 }
 
 export function downloadExport(result: ExportResult, baseName = "证件正反面") {
