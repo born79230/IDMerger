@@ -209,15 +209,6 @@ async function exportRaster(input: {
   return latest;
 }
 
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("无法读取临时导出文件。"));
-    reader.readAsDataURL(blob);
-  });
-}
-
 async function exportPdf(input: {
   layout: DocumentLayout;
   paper: PaperSpec;
@@ -246,7 +237,7 @@ async function exportPdf(input: {
     compress: true,
   });
   document.addImage(
-    await blobToDataUrl(raster.blob),
+    new Uint8Array(await raster.blob.arrayBuffer()),
     "JPEG",
     0,
     0,

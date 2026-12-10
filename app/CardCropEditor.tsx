@@ -65,8 +65,12 @@ export function CardCropEditor(props: {
       maxWidth / image.naturalWidth,
       maxHeight / image.naturalHeight,
     );
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const targetWidth = Math.max(1, Math.round(image.naturalWidth * scale));
+    const targetHeight = Math.max(1, Math.round(image.naturalHeight * scale));
+    if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+    }
     const context = canvas.getContext("2d");
     if (!context) return;
 
@@ -141,6 +145,16 @@ export function CardCropEditor(props: {
     if (!initialPoints) void runDetection();
   }, [initialPoints, runDetection]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isExtracting) {
+        onCancel();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isExtracting, onCancel]);
+
   const pointFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
@@ -172,11 +186,12 @@ export function CardCropEditor(props: {
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (activeHandle.current === null) return;
+    const index = activeHandle.current;
+    if (index === null) return;
     const nextPoint = pointFromEvent(event);
     setPoints((current) => {
       const next = [...current] as [Point, Point, Point, Point];
-      next[activeHandle.current ?? 0] = nextPoint;
+      next[index] = nextPoint;
       return next;
     });
   };

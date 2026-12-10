@@ -61,13 +61,21 @@ function waitForRuntime(candidate: CvApi | Promise<CvApi>): Promise<CvApi> {
 export function getOpenCv(): Promise<CvApi> {
   if (openCvPromise) return openCvPromise;
 
-  openCvPromise = new Promise((resolve, reject) => {
+  openCvPromise = new Promise<CvApi>((resolve, reject) => {
+    const fail = (message: string) => {
+      openCvPromise = null;
+      reject(new Error(message));
+    };
+
     const finish = () => {
       if (!window.cv) {
-        reject(new Error("证件识别引擎未能启动，请刷新页面重试。"));
+        fail("证件识别引擎未能启动，请刷新页面重试。");
         return;
       }
-      waitForRuntime(window.cv).then(resolve, reject);
+      waitForRuntime(window.cv).then(resolve, (error) => {
+        openCvPromise = null;
+        reject(error);
+      });
     };
 
     if (window.cv) {
@@ -80,20 +88,21 @@ export function getOpenCv(): Promise<CvApi> {
       existing.addEventListener("load", finish, { once: true });
       existing.addEventListener(
         "error",
-        () => reject(new Error("证件识别引擎加载失败，请检查网络后重试。")),
+        () => fail("证件识别引擎加载失败，请检查网络后重试。"),
         { once: true },
       );
       return;
     }
 
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
     const script = document.createElement("script");
-    script.src = "/vendor/opencv.js";
+    script.src = `${basePath}/vendor/opencv.js`;
     script.async = true;
     script.dataset.opencv = "true";
     script.addEventListener("load", finish, { once: true });
     script.addEventListener(
       "error",
-      () => reject(new Error("证件识别引擎加载失败，请刷新页面重试。")),
+      () => fail("证件识别引擎加载失败，请刷新页面重试。"),
       { once: true },
     );
     document.head.appendChild(script);
@@ -107,14 +116,31 @@ function distance(a: Point, b: Point): number {
 }
 
 export function orderCorners(points: Point[]): [Point, Point, Point, Point] {
-  if (points.length !== 4) throw new Error("需要四个证件角点。" );
-  const sums = points.map((point) => point.x + point.y);
-  const differences = points.map((point) => point.y - point.x);
-  const topLeft = points[sums.indexOf(Math.min(...sums))];
-  const bottomRight = points[sums.indexOf(Math.max(...sums))];
-  const topRight = points[differences.indexOf(Math.min(...differences))];
-  const bottomLeft = points[differences.indexOf(Math.max(...differences))];
-  return [topLeft, topRight, bottomRight, bottomLeft];
+  if (points.length !== 4) throw new Error("需要四个证件角点。");
+  const cx = points.reduce((sum, p) => sum + p.x, 0) / 4;
+  const cy = points.reduce((sum, p) => sum + p.y, 0) / 4;
+
+  // Sort clockwise around centroid in screen coordinates (+y down).
+  const sorted = [...points].sort(
+    (a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx),
+  );
+
+  let topLeftIndex = 0;
+  let minSum = sorted[0].x + sorted[0].y;
+  for (let i = 1; i < 4; i += 1) {
+    const sum = sorted[i].x + sorted[i].y;
+    if (sum < minSum) {
+      minSum = sum;
+      topLeftIndex = i;
+    }
+  }
+
+  return [
+    sorted[topLeftIndex],
+    sorted[(topLeftIndex + 1) % 4],
+    sorted[(topLeftIndex + 2) % 4],
+    sorted[(topLeftIndex + 3) % 4],
+  ];
 }
 
 function makeWorkingCanvas(image: HTMLImageElement, maxDimension: number) {

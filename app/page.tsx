@@ -232,26 +232,37 @@ export default function Home() {
   const backReady = matchesCardSpec(back, physicalCard);
   const readyToExport = frontReady && backReady;
 
-  const layout = useMemo(
-    () =>
-      calculateLayout({
-        paper,
-        front: frontReady && front?.extracted ? front.extracted : PLACEHOLDER_SIZE,
-        back: backReady && back?.extracted ? back.extracted : PLACEHOLDER_SIZE,
-        physicalCard,
-      }),
-    [back, backReady, front, frontReady, paper, physicalCard],
-  );
+  const { layout, layoutError } = useMemo(() => {
+    try {
+      return {
+        layout: calculateLayout({
+          paper,
+          front: frontReady && front?.extracted ? front.extracted : PLACEHOLDER_SIZE,
+          back: backReady && back?.extracted ? back.extracted : PLACEHOLDER_SIZE,
+          physicalCard,
+        }),
+        layoutError: null as string | null,
+      };
+    } catch (error) {
+      return {
+        layout: null,
+        layoutError:
+          error instanceof Error
+            ? "当前证件尺寸、页边距或间距超出页面可用范围，请调小证件尺寸或边距。"
+            : "页面排版参数无效。",
+      };
+    }
+  }, [back, backReady, front, frontReady, paper, physicalCard]);
 
   const maxBytes = useMemo(() => {
     if (limitMode === "none") return undefined;
     const kilobytes = limitMode === "custom" ? customLimitKb : Number(limitMode);
-    return Math.max(32, kilobytes) * 1024;
+    return Math.max(32, Number.isFinite(kilobytes) ? kilobytes : 32) * 1024;
   }, [customLimitKb, limitMode]);
 
   useEffect(() => {
     const visibleCanvas = canvasRef.current;
-    if (!visibleCanvas) return;
+    if (!visibleCanvas || !layout) return;
     const previewScale = Math.min(1, 760 / layout.page.width);
     const rendered = renderDocumentCanvas({
       layout,
@@ -311,8 +322,8 @@ export default function Home() {
   };
 
   const handleExport = async () => {
-    if (!readyToExport || !front?.extracted || !back?.extracted) {
-      setMessage("两面都需要完成四角校正和抠图后才能导出。" );
+    if (!readyToExport || !front?.extracted || !back?.extracted || !layout || layoutError) {
+      setMessage(layoutError ?? "两面都需要完成四角校正和抠图后才能导出。");
       return;
     }
 
@@ -415,7 +426,7 @@ export default function Home() {
           <div className="settings-section">
             <div className="section-heading">
               <div><p className="eyebrow">页面规格</p><h2>选择输出用途</h2></div>
-              <span>{formatPixelSize(layout.page.width, layout.page.height)}</span>
+              <span>{layout ? formatPixelSize(layout.page.width, layout.page.height) : "尺寸超出范围"}</span>
             </div>
             <div className="segmented-control three" role="group" aria-label="页面规格">
               <button type="button" aria-pressed={paperMode === "print"} onClick={() => setPaperMode("print")}><strong>A4 打印</strong><small>300 DPI</small></button>
@@ -470,10 +481,10 @@ export default function Home() {
                 {lastExport ? (
                   <><strong>{formatBytes(lastExport.blob.size)}</strong><span>{lastExport.width} × {lastExport.height} px · {Math.round(lastExport.dpi)} DPI{lastExport.quality ? ` · 质量 ${Math.round(lastExport.quality * 100)}%` : ""}</span></>
                 ) : (
-                  <><strong>{readyToExport ? "两面已校准，可以导出" : "等待完成两面抠图"}</strong><span>{message ?? "自动抠边 → 透视拉正 → 1:1 排版"}</span></>
+                  <><strong>{layoutError ? "页面尺寸不足" : readyToExport ? "两面已校准，可以导出" : "等待完成两面抠图"}</strong><span>{layoutError ?? message ?? "自动抠边 → 透视拉正 → 1:1 排版"}</span></>
                 )}
               </div>
-              <button className="primary-button" type="button" disabled={isExporting || !readyToExport} onClick={() => void handleExport()}>
+              <button className="primary-button" type="button" disabled={isExporting || !readyToExport || Boolean(layoutError)} onClick={() => void handleExport()}>
                 {isExporting ? "正在生成…" : `导出 ${format.toUpperCase()}`}<span aria-hidden="true">↓</span>
               </button>
             </div>
